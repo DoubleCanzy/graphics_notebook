@@ -1,5 +1,6 @@
 # 根目录下的 VS Code 配置
 /.vscode/
+/.vs/
 
 # GAMES101 虚拟机目录
 /GAMES101/GAMES101_Ubuntu 18.04.2 (64bit)/
