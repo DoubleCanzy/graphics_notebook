@@ -8,7 +8,7 @@
 #include <math.h>
 #include <stdexcept>
 
-
+//因为这个函数是在类的外部实现的，所以需要使用 rst::rasterizer:: 指明它属于哪个类。
 rst::pos_buf_id rst::rasterizer::load_positions(const std::vector<Eigen::Vector3f> &positions)
 {
     auto id = get_next_id();
@@ -144,8 +144,11 @@ void rst::rasterizer::draw(rst::pos_buf_id pos_buffer, rst::ind_buf_id ind_buffe
     float f1 = (100 - 0.1) / 2.0;
     float f2 = (100 + 0.1) / 2.0;
 
+    //对一个顶点 p 做 mvp * p，就等同于 projection * (view * (model * p))。括号里最先算的是 model * p，所以顶点先经过模型变换。
     Eigen::Matrix4f mvp = projection * view * model;
     for (auto& i : ind)
+    //从 ind 里依次取出一组下标，每次把当前这一组叫作 i”。现在 ind 只有一组 {0, 1, 2}，所以循环只执行一次。
+    //为什么要这么写？是为了方便一次性处理多个三角形吗？
     {
         Triangle t;
 
@@ -154,11 +157,14 @@ void rst::rasterizer::draw(rst::pos_buf_id pos_buffer, rst::ind_buf_id ind_buffe
                 mvp * to_vec4(buf[i[1]], 1.0f),
                 mvp * to_vec4(buf[i[2]], 1.0f)
         };
+        //构造成4阶的矩阵
 
+        //vec 是循环当前处理的那个顶点，`vec.w()` 取出它的第四项 w。`/=` 表示除完以后把结果存回去。这里会把顶点的四个分量都除以原来的 w，这一步叫透视除法。
         for (auto& vec : v) {
             vec /= vec.w();
         }
 
+        //视口变换
         for (auto & vert : v)
         {
             vert.x() = 0.5*width*(vert.x()+1.0);
@@ -166,6 +172,7 @@ void rst::rasterizer::draw(rst::pos_buf_id pos_buffer, rst::ind_buf_id ind_buffe
             vert.z() = vert.z() * f1 + f2;
         }
 
+        //把换算好的坐标交给三角形对象 t
         for (int i = 0; i < 3; ++i)
         {
             t.setVertex(i, v[i].head<3>());
@@ -180,7 +187,7 @@ void rst::rasterizer::draw(rst::pos_buf_id pos_buffer, rst::ind_buf_id ind_buffe
         rasterize_wireframe(t);
     }
 }
-
+//a()、`b()`、`c()` 分别取出三角形的三个顶点。`draw_line` 接收两个端点，在它们之间画一条线。
 void rst::rasterizer::rasterize_wireframe(const Triangle& t)
 {
     draw_line(t.c(), t.a());
