@@ -7,6 +7,33 @@
 
 constexpr double MY_PI = 3.1415926;
 
+Eigen::Matrix4f get_rotation(Eigen::Vector3f axis, float angle)
+{
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+
+    // 零向量没有方向，这里约定返回单位矩阵。
+    if (axis.squaredNorm() == 0.0f) {
+        return rotation;
+    }
+
+    const Eigen::Vector3f u = axis.normalized();
+    const float radians = angle * MY_PI / 180.0;
+    const float c = std::cos(radians);
+    const float s = std::sin(radians);
+
+    Eigen::Matrix3f cross;
+    cross << 0.0f,  -u.z(),  u.y(),
+             u.z(),  0.0f,  -u.x(),
+            -u.y(),  u.x(),  0.0f;
+
+    rotation.block<3, 3>(0, 0) =
+        c * Eigen::Matrix3f::Identity()
+        + (1.0f - c) * (u * u.transpose())
+        + s * cross;
+
+    return rotation;
+}
+
 //和这个矩阵相乘，得到以相机为原点，描述三角形的三个顶点在哪儿。
 Eigen::Matrix4f get_view_matrix(Eigen::Vector3f eye_pos) {
     Eigen::Matrix4f view = Eigen::Matrix4f::Identity();
@@ -26,6 +53,15 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle) {
     // TODO: Implement this function
     // Create the model matrix for rotating the triangle around the Z axis.
     // Then return it.
+    // const float radians = rotation_angle * MY_PI / 180.0;
+    // const float c = std::cos(radians);
+    // const float s = std::sin(radians);
+
+    // model<<c,-s,0,0,
+    //         s,c,0,0,
+    //         0,0,1,0,
+    //         0,0,0,1;
+    model = get_rotation(Eigen::Vector3f(1.0f, 1.0f, 0.0f), rotation_angle);
 
     return model;
 }
@@ -33,21 +69,30 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle) {
 //projection：做透视投影。代码接着除以 w，再把 x、`y` 换算成屏幕坐标。
 Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float zNear, float zFar) {
     // Students will implement this function
-
+    //这是什么意思？初始化为单位矩阵？
     Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
 
     // TODO: Implement this function
     // Create the projection matrix for the given parameters.
+    const float half_fov=eye_fov*MY_PI/360.0;
+    const float half_height = zNear * std::tan(half_fov);
+    const float half_width = half_height * aspect_ratio;
+    const float depth_range = zFar - zNear;
+    projection <<zNear / half_width, 0, 0, 0
+                ,0, zNear / half_height,0, 0
+                ,0, 0, -(zFar + zNear) / depth_range, -(2.0f * zFar * zNear) / depth_range
+                ,0, 0, -1, 0;
     // Then return it.
 
     return projection;
 }
 
+
 int main(int argc, const char** argv) {
     float angle = 0;
     bool command_line = false;
     std::string filename = "output.png";
-
+    //这又是在干嘛？
     if (argc >= 3) {
         command_line = true;
         angle = std::stof(argv[2]);  // -r by default
@@ -79,6 +124,8 @@ int main(int argc, const char** argv) {
         r.set_model(get_model_matrix(angle));
         //设定相机的位置
         r.set_view(get_view_matrix(eye_pos));
+        //求相机的垂直视野角（可自取），画面的宽 ÷ 高，这里画面是 700 × 700，所以是 1。
+        //近平面离相机 0.1 个单位。	远平面离相机 50 个单位。
         r.set_projection(get_projection_matrix(45, 1, 0.1, 50));
         // 画三角形，给你数据列表
         r.draw(pos_id, ind_id, rst::Primitive::Triangle);
@@ -99,6 +146,7 @@ int main(int argc, const char** argv) {
 
         r.set_model(get_model_matrix(angle));
         r.set_view(get_view_matrix(eye_pos));
+        //相机角度/宽高比/近平面坐标/原平面坐标
         r.set_projection(get_projection_matrix(45, 1, 0.1, 50));
 
         r.draw(pos_id, ind_id, rst::Primitive::Triangle);
