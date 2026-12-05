@@ -7,6 +7,8 @@
 
 #include <eigen3/Eigen/Eigen>
 
+//定义 Triangle 类。它保存三个顶点的位置，以及每个顶点的颜色、法线和纹理坐标。`a()`、`b()`、`c()` 分别取出三个顶点的位置，`toVector4()` 提供四维顶点坐标，方便做矩阵变换。
+
 using namespace Eigen;
 class Triangle {
    public:
