@@ -30,8 +30,21 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle)
 
 Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float zNear, float zFar)
 {
-    // TODO: Copy-paste your implementation from the previous assignment.
-    Eigen::Matrix4f projection;
+    // Students will implement this function
+    //这是什么意思？初始化为单位矩阵？
+    Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
+
+    // TODO: Implement this function
+    // Create the projection matrix for the given parameters.
+    const float half_fov=eye_fov*MY_PI/360.0;
+    const float half_height = zNear * std::tan(half_fov);
+    const float half_width = half_height * aspect_ratio;
+    const float depth_range = zFar - zNear;
+    projection <<zNear / half_width, 0, 0, 0
+                ,0, zNear / half_height,0, 0
+                ,0, 0, -(zFar + zNear) / depth_range, -(2.0f * zFar * zNear) / depth_range
+                ,0, 0, -1, 0;
+    // Then return it.
 
     return projection;
 }
@@ -65,8 +78,8 @@ int main(int argc, const char** argv)
 
     std::vector<Eigen::Vector3i> ind
             {
-                    {0, 1, 2},
-                    {3, 4, 5}
+                    {3, 4, 5},
+                    {0, 1, 2}
             };
 
     std::vector<Eigen::Vector3f> cols

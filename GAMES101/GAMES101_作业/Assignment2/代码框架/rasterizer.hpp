@@ -54,6 +54,9 @@ namespace rst
         int col_id = 0;
     };
 
+
+
+
     class rasterizer
     {
     public:
@@ -98,6 +101,8 @@ namespace rst
         int width, height;
 
         int next_id = 0;
-        int get_next_id() { return next_id++; }
+        int get_next_id(
+            
+        ) { return next_id++; }
     };
 }

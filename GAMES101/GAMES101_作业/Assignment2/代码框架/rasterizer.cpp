@@ -43,6 +43,23 @@ auto to_vec4(const Eigen::Vector3f& v3, float w = 1.0f)
 static bool insideTriangle(int x, int y, const Vector3f* _v)
 {   
     // TODO : Implement this function to check if the point (x, y) is inside the triangle represented by _v[0], _v[1], _v[2]
+    //道理明白了，但是公式看不懂，还是得学习！！！
+    const auto cross = [](const Vector3f& a, const Vector3f& b,
+                          float px, float py) {
+        return (b.x() - a.x()) * (py - a.y())
+             - (b.y() - a.y()) * (px - a.x());
+    };
+
+    if (cross(_v[0], _v[1], _v[2].x(), _v[2].y()) == 0.0f)
+        return false;
+
+    const float ab = cross(_v[0], _v[1], x, y);
+    const float bc = cross(_v[1], _v[2], x, y);
+    const float ca = cross(_v[2], _v[0], x, y);
+
+    return (ab >= 0 && bc >= 0 && ca >= 0)
+        || (ab <= 0 && bc <= 0 && ca <= 0);
+    
 }
 
 static std::tuple<float, float, float> computeBarycentric2D(float x, float y, const Vector3f* v)
@@ -116,6 +133,42 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     //z_interpolated *= w_reciprocal;
 
     // TODO : set the current pixel (use the set_pixel function) to the color of the triangle (use getColor function) if it should be painted.
+    const int min_x = std::max(0, static_cast<int>(
+    std::floor(std::min({v[0].x(), v[1].x(), v[2].x()}))));
+    const int max_x = std::min(width, static_cast<int>(
+    std::ceil(std::max({v[0].x(), v[1].x(), v[2].x()}))));
+
+    const int min_y = std::max(0, static_cast<int>(
+    std::floor(std::min({v[0].y(), v[1].y(), v[2].y()}))));
+    const int max_y = std::min(height, static_cast<int>(
+    std::ceil(std::max({v[0].y(), v[1].y(), v[2].y()}))));
+
+    for (int y = min_y; y < max_y; ++y)
+    {
+        for (int x = min_x; x < max_x; ++x)
+        {
+            const float sample_x = x + 0.5f;
+            const float sample_y = y + 0.5f;
+
+            if (insideTriangle(sample_x, sample_y, t.v))
+            {
+                const auto [alpha, beta, gamma] =
+                    computeBarycentric2D(sample_x, sample_y, t.v);
+
+                const float z_interpolated = alpha * v[0].z()
+                                        + beta  * v[1].z()
+                                        + gamma * v[2].z();
+
+                const int index = get_index(x, y);
+
+                if (z_interpolated < depth_buf[index])
+                {
+                    depth_buf[index] = z_interpolated;
+                    set_pixel(Vector3f(x, y, z_interpolated), t.getColor());
+                }
+            }
+        }
+}
 }
 
 void rst::rasterizer::set_model(const Eigen::Matrix4f& m)
@@ -145,6 +198,8 @@ void rst::rasterizer::clear(rst::Buffers buff)
     }
 }
 
+
+//创建了一个rasterizer类的构造函数，接受宽度和高度作为参数，并初始化帧缓冲区和深度缓冲区的大小。
 rst::rasterizer::rasterizer(int w, int h) : width(w), height(h)
 {
     frame_buf.resize(w * h);
