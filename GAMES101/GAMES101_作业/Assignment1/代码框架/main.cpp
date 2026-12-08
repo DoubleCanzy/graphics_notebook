@@ -34,12 +34,16 @@ Eigen::Matrix4f get_rotation(Eigen::Vector3f axis, float angle)
     return rotation;
 }
 
-//和这个矩阵相乘，得到以相机为原点，描述三角形的三个顶点在哪儿。
+// 将三角形顶点从世界坐标系转换到相机坐标系。
+// 当前假设相机的朝向固定，因此只需要进行平移变换。
 Eigen::Matrix4f get_view_matrix(Eigen::Vector3f eye_pos) {
     Eigen::Matrix4f view = Eigen::Matrix4f::Identity();
 
     Eigen::Matrix4f translate;
-    translate << 1, 0, 0, -eye_pos[0], 0, 1, 0, -eye_pos[1], 0, 0, 1, -eye_pos[2], 0, 0, 0, 1;
+    translate << 1, 0, 0, -eye_pos[0],
+                 0, 1, 0, -eye_pos[1],
+                 0, 0, 1, -eye_pos[2],
+                 0, 0, 0, 1;
 
     view = translate * view;
 
@@ -53,23 +57,25 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle) {
     // TODO: Implement this function
     // Create the model matrix for rotating the triangle around the Z axis.
     // Then return it.
-    // const float radians = rotation_angle * MY_PI / 180.0;
-    // const float c = std::cos(radians);
-    // const float s = std::sin(radians);
+    const float radians = rotation_angle * MY_PI / 180.0;//角度转弧度
+    
+    //c，s就是x和y分别的变换系数。
+    const float c = std::cos(radians);
+    const float s = std::sin(radians);
 
-    // model<<c,-s,0,0,
-    //         s,c,0,0,
-    //         0,0,1,0,
-    //         0,0,0,1;
-    model = get_rotation(Eigen::Vector3f(1.0f, 1.0f, 0.0f), rotation_angle);
+    model<<c,-s,0,0,
+            s,c,0,0,
+            0,0,1,0,
+            0,0,0,1;
+    // model = get_rotation(Eigen::Vector3f(1.0f, 1.0f, 0.0f), rotation_angle);
 
     return model;
 }
 
-//projection：做透视投影。代码接着除以 w，再把 x、`y` 换算成屏幕坐标。
+//projection：做透视投影。代码接着除以 w，再把 x、y 换算成屏幕坐标。
 Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float zNear, float zFar) {
     // Students will implement this function
-    //这是什么意思？初始化为单位矩阵？
+    //初始化为单位矩阵
     Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
 
     // TODO: Implement this function
@@ -82,7 +88,6 @@ Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float z
                 ,0, zNear / half_height,0, 0
                 ,0, 0, -(zFar + zNear) / depth_range, -(2.0f * zFar * zNear) / depth_range
                 ,0, 0, -1, 0;
-    // Then return it.
 
     return projection;
 }
@@ -101,8 +106,6 @@ int main(int argc, const char** argv) {
         } else
             return 0;
     }
-    // 创建光栅化器对象
-    // 这个光栅化器对象是干什么的呢？
     rst::rasterizer r(700, 700);
     //相机的位置
     Eigen::Vector3f eye_pos = {0, 0, 5};
@@ -120,24 +123,26 @@ int main(int argc, const char** argv) {
 
     if (command_line) {
         r.clear(rst::Buffers::Color | rst::Buffers::Depth);
-        //给一个旋转的角度，实现旋转
+
+        //设定三角形的旋转角度，我们需要做的就是根据旋转角度，计算出变化的矩阵。然后把这个矩阵传给光栅化器。
         r.set_model(get_model_matrix(angle));
-        //设定相机的位置
+
+
+        //设定通过相机的位置，计算由广义左边换位相机坐标的矩阵。然后把这个矩阵传给光栅化器。
         r.set_view(get_view_matrix(eye_pos));
+
+        //通过相机的性质，得到3D转2D的矩阵。然后把这个矩阵传给光栅化器。
         //求相机的垂直视野角（可自取），画面的宽 ÷ 高，这里画面是 700 × 700，所以是 1。
         //近平面离相机 0.1 个单位。	远平面离相机 50 个单位。
         r.set_projection(get_projection_matrix(45, 1, 0.1, 50));
+
+
         // 画三角形，给你数据列表
         r.draw(pos_id, ind_id, rst::Primitive::Triangle);
-        //`frame_buffer()` 取出光栅化器保存像素颜色的缓冲区，`.data()` 取得这块数据的起始地址。OpenCV 用这块像素数据来构建 image。
-        //data()是给 OpenCV 的画完线之后的像素颜色数据。
-        //CV_32FC3。它告诉 OpenCV 每个像素的数据怎么读。`32F` 表示每个颜色值是一个 32 位浮点数，`C3` 表示每个像素有 3 个颜色通道。
+        //把光栅化器的 frame_buffer 里的数据，转换成 OpenCV 的 Mat 对象。然后把这个 Mat 对象写入文件。
         cv::Mat image(700, 700, CV_32FC3, r.frame_buffer().data());
-        //CV_8UC3 里的 C3 还是三个颜色通道。`8U` 表示每个颜色值用一个 8 位无符号整数来存。最后的 1.0f 是缩放倍数，乘以 1 就是按原来的亮度转换。
         image.convertTo(image, CV_8UC3, 1.0f);
-
         cv::imwrite(filename, image);
-
         return 0;
     }
 
