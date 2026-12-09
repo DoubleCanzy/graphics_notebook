@@ -43,9 +43,10 @@ auto to_vec4(const Eigen::Vector3f& v3, float w = 1.0f)
 static bool insideTriangle(int x, int y, const Vector3f* _v)
 {   
     // TODO : Implement this function to check if the point (x, y) is inside the triangle represented by _v[0], _v[1], _v[2]
-    //道理明白了，但是公式看不懂，还是得学习！！！
+    //道理明白了
     const auto cross = [](const Vector3f& a, const Vector3f& b,
                           float px, float py) {
+        //AB叉乘AP的z的分量的正负/大小
         return (b.x() - a.x()) * (py - a.y())
              - (b.y() - a.y()) * (px - a.x());
     };
@@ -149,6 +150,7 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
         {
             const float sample_x = x + 0.5f;
             const float sample_y = y + 0.5f;
+            //整数表示索引，0.5表示中心
 
             if (insideTriangle(sample_x, sample_y, t.v))
             {
@@ -158,9 +160,10 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
                 const float z_interpolated = alpha * v[0].z()
                                         + beta  * v[1].z()
                                         + gamma * v[2].z();
-
+                //获取深度缓冲区的索引
+                //get_index(x, y);这个获得这个点的像素在深度缓冲区的索引
                 const int index = get_index(x, y);
-
+                //深度测试——判断是否更新深度
                 if (z_interpolated < depth_buf[index])
                 {
                     depth_buf[index] = z_interpolated;
