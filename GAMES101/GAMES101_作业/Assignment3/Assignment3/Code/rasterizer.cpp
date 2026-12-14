@@ -279,8 +279,60 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t, const std::array<Eig
     // Use: payload.view_pos = interpolated_shadingcoords;
     // Use: Instead of passing the triangle's color directly to the frame buffer, pass the color to the shaders first to get the final color;
     // Use: auto pixel_color = fragment_shader(payload);
+    const auto& v = t.v;
 
- 
+    const int min_x = std::max(0, static_cast<int>(
+    std::floor(std::min({v[0].x(), v[1].x(), v[2].x()}))));
+    const int max_x = std::min(width, static_cast<int>(
+    std::ceil(std::max({v[0].x(), v[1].x(), v[2].x()}))));
+
+    const int min_y = std::max(0, static_cast<int>(
+    std::floor(std::min({v[0].y(), v[1].y(), v[2].y()}))));
+    const int max_y = std::min(height, static_cast<int>(
+    std::ceil(std::max({v[0].y(), v[1].y(), v[2].y()}))));
+
+    for (int y = min_y; y < max_y; ++y)
+    {
+        for (int x = min_x; x < max_x; ++x)
+        {
+            const float sample_x = x + 0.5f;
+            const float sample_y = y + 0.5f;
+            //整数表示索引，0.5表示中心
+
+            if (insideTriangle(sample_x, sample_y, t.v))
+            {
+                const auto [alpha, beta, gamma] =
+                    computeBarycentric2D(sample_x, sample_y, t.v);
+
+                const float z_interpolated = alpha * v[0].z()
+                                        + beta  * v[1].z()
+                                        + gamma * v[2].z();
+                //获取深度缓冲区的索引
+                //get_index(x, y);这个获得这个点的像素在深度缓冲区的索引
+                const int index = get_index(x, y);
+                if (z_interpolated >= depth_buf[index]){
+                    continue;
+                }
+                const float wa = alpha / v[0].w();
+                const float wb = beta  / v[1].w();
+                const float wc = gamma / v[2].w();
+                const float sum = wa + wb + wc;
+
+                const auto interpolate= [&](const auto& values) {
+                    return ((wa * values[0] + wb * values[1] + wc * values[2]) / sum).eval();
+                };
+                
+                fragment_shader_payload payload(
+                    interpolate(t.color),
+                    interpolate(t.normal).normalized(),
+                    interpolate(t.tex_coords),
+                    texture ? &*texture : nullptr
+                );
+                depth_buf[index] = z_interpolated;
+                set_pixel(Eigen::Vector2i(x, y), fragment_shader(payload));
+            }
+        }
+}
 }
 
 void rst::rasterizer::set_model(const Eigen::Matrix4f& m)

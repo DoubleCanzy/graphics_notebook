@@ -1,0 +1,3 @@
+D:/learning/图形学/Mini_Software_Renderer/build-games101-a3/CMakeFiles/Rasterizer.dir
+D:/learning/图形学/Mini_Software_Renderer/build-games101-a3/CMakeFiles/edit_cache.dir
+D:/learning/图形学/Mini_Software_Renderer/build-games101-a3/CMakeFiles/rebuild_cache.dir
