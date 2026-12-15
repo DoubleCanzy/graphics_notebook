@@ -1,5 +1,7 @@
 #include <iostream>
 #include <opencv2/opencv.hpp>
+#include <algorithm>
+#include <cmath>
 
 #include "global.hpp"
 #include "rasterizer.hpp"
@@ -51,8 +53,6 @@ Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float z
 {
     Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
 
-    // TODO: Implement this function
-    // Create the projection matrix for the given parameters.
     const float half_fov=eye_fov*MY_PI/360.0;
     const float half_height = zNear * std::tan(half_fov);
     const float half_width = half_height * aspect_ratio;

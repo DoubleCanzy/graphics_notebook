@@ -28,10 +28,11 @@ public:
     void setVertex(int ind, Vector4f ver); /*set i-th vertex coordinates */
     void setNormal(int ind, Vector3f n); /*set i-th vertex normal vector*/
     void setColor(int ind, float r, float g, float b); /*set i-th vertex color*/
-
+    void setTexCoord(int ind,Vector2f uv ); /*set i-th vertex texture coordinate*/
+    
     void setNormals(const std::array<Vector3f, 3>& normals);
     void setColors(const std::array<Vector3f, 3>& colors);
-    void setTexCoord(int ind,Vector2f uv ); /*set i-th vertex texture coordinate*/
+
     std::array<Vector4f, 3> toVector4() const;
 };
 

@@ -328,6 +328,7 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t, const std::array<Eig
                     interpolate(t.tex_coords),
                     texture ? &*texture : nullptr
                 );
+                payload.view_pos = interpolate(view_pos);
                 depth_buf[index] = z_interpolated;
                 set_pixel(Eigen::Vector2i(x, y), fragment_shader(payload));
             }

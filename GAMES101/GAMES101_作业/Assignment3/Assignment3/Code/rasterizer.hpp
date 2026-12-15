@@ -64,16 +64,18 @@ namespace rst
         pos_buf_id load_positions(const std::vector<Eigen::Vector3f>& positions);
         ind_buf_id load_indices(const std::vector<Eigen::Vector3i>& indices);
         col_buf_id load_colors(const std::vector<Eigen::Vector3f>& colors);
-        col_buf_id load_normals(const std::vector<Eigen::Vector3f>& normals);
+        col_buf_id load_normals(const std::vector<Eigen::Vector3f>& normals);//新增
 
         void set_model(const Eigen::Matrix4f& m);
         void set_view(const Eigen::Matrix4f& v);
         void set_projection(const Eigen::Matrix4f& p);
 
-        void set_texture(Texture tex) { texture = tex; }
+        void set_texture(Texture tex) { texture = tex; }//新增
 
         void set_vertex_shader(std::function<Eigen::Vector3f(vertex_shader_payload)> vert_shader);
+        //新增
         void set_fragment_shader(std::function<Eigen::Vector3f(fragment_shader_payload)> frag_shader);
+        //新增
 
         void set_pixel(const Vector2i &point, const Eigen::Vector3f &color);
 
@@ -102,11 +104,11 @@ namespace rst
         std::map<int, std::vector<Eigen::Vector3i>> ind_buf;
         std::map<int, std::vector<Eigen::Vector3f>> col_buf;
         std::map<int, std::vector<Eigen::Vector3f>> nor_buf;
-
+        //新增
         std::optional<Texture> texture;
-
-        std::function<Eigen::Vector3f(fragment_shader_payload)> fragment_shader;
-        std::function<Eigen::Vector3f(vertex_shader_payload)> vertex_shader;
+        //新增
+        std::function<Eigen::Vector3f(fragment_shader_payload)> fragment_shader;//新增
+        std::function<Eigen::Vector3f(vertex_shader_payload)> vertex_shader;//新增
 
         std::vector<Eigen::Vector3f> frame_buf;
         std::vector<float> depth_buf;
