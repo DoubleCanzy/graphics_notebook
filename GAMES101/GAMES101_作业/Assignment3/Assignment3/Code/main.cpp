@@ -95,16 +95,19 @@ struct light
 Eigen::Vector3f texture_fragment_shader(const fragment_shader_payload& payload)
 {
     Eigen::Vector3f return_color = {0, 0, 0};
+    //如果有纹理，就根据这个片元对应的纹理坐标转化为uv坐标去获取纹理颜色
     if (payload.texture)
     {
-        // TODO: Get the texture value at the texture coordinates of the current fragment
+        float u = payload.tex_coords.x();
+        float v = payload.tex_coords.y();
 
+        return_color = payload.texture->getColor(u, v);
     }
     Eigen::Vector3f texture_color;
     texture_color << return_color.x(), return_color.y(), return_color.z();
 
     Eigen::Vector3f ka = Eigen::Vector3f(0.005, 0.005, 0.005);
-    Eigen::Vector3f kd = texture_color / 255.f;
+    Eigen::Vector3f kd = texture_color / 255.f;//这里变成了0-1之间的值，材质反射漫反射光的能力
     Eigen::Vector3f ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
 
     auto l1 = light{{20, 20, 20}, {500, 500, 500}};
@@ -121,12 +124,26 @@ Eigen::Vector3f texture_fragment_shader(const fragment_shader_payload& payload)
     Eigen::Vector3f normal = payload.normal;
 
     Eigen::Vector3f result_color = {0, 0, 0};
-
     for (auto& light : lights)
     {
         // TODO: For each light source in the code, calculate what the *ambient*, *diffuse*, and *specular* 
         // components are. Then, accumulate that result on the *result_color* object.
-
+        //环境光
+        Eigen::Vector3f ambient = ka.cwiseProduct(amb_light_intensity);
+        //漫反射
+        Eigen::Vector3f light_vec = light.position - point;
+        Eigen::Vector3f L = light_vec.normalized();
+        Eigen::Vector3f N = normal.normalized();
+        float cos_theta = std::max(0.0f, N.dot(L));
+        float r2 = light_vec.squaredNorm();
+        Eigen::Vector3f intensity = light.intensity / r2;
+        Eigen::Vector3f diffuse =kd.cwiseProduct(intensity) * cos_theta;
+        //高光
+        Eigen::Vector3f V =(eye_pos - point).normalized();
+        Eigen::Vector3f H =(L + V).normalized();
+        float spec_factor = std::pow(std::max(0.0f, N.dot(H)), p);
+        Eigen::Vector3f specular = ks.cwiseProduct(intensity) * spec_factor;
+        result_color += ambient + diffuse + specular;
     }
 
     return result_color * 255.f;
@@ -135,121 +152,114 @@ Eigen::Vector3f texture_fragment_shader(const fragment_shader_payload& payload)
 Eigen::Vector3f phong_fragment_shader(const fragment_shader_payload& payload)
 {
     Eigen::Vector3f ka = Eigen::Vector3f(0.005, 0.005, 0.005);
-    Eigen::Vector3f kd = payload.color;
+    Eigen::Vector3f kd = payload.color;//材质反射漫反射光的能力
     Eigen::Vector3f ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
 
-    auto l1 = light{{20, 20, 20}, {500, 500, 500}};
+    auto l1 = light{{20, 20, 20}, {500, 500, 500}};//灯，位置和强度
     auto l2 = light{{-20, 20, 0}, {500, 500, 500}};
 
     std::vector<light> lights = {l1, l2};
-    Eigen::Vector3f amb_light_intensity{10, 10, 10};
-    Eigen::Vector3f eye_pos{0, 0, 10};
+    Eigen::Vector3f amb_light_intensity{10, 10, 10};//环境光强度
+    Eigen::Vector3f eye_pos{0, 0, 10};//框架提供的观察者位置
 
     float p = 150;
 
     Eigen::Vector3f color = payload.color;
-    Eigen::Vector3f point = payload.view_pos;
-    Eigen::Vector3f normal = payload.normal;
+    Eigen::Vector3f point = payload.view_pos;//是当前正在着色的点
+    Eigen::Vector3f normal = payload.normal;//是这个点的法线
 
     Eigen::Vector3f result_color = {0, 0, 0};
     for (auto& light : lights)
     {
         // TODO: For each light source in the code, calculate what the *ambient*, *diffuse*, and *specular* 
         // components are. Then, accumulate that result on the *result_color* object.
-        
+        //环境光
+        Eigen::Vector3f ambient = ka.cwiseProduct(amb_light_intensity);
+        //漫反射
+        Eigen::Vector3f light_vec = light.position - point;
+        Eigen::Vector3f L = light_vec.normalized();
+        Eigen::Vector3f N = normal.normalized();
+        float cos_theta = std::max(0.0f, N.dot(L));
+        float r2 = light_vec.squaredNorm();
+        Eigen::Vector3f intensity = light.intensity / r2;
+        Eigen::Vector3f diffuse =kd.cwiseProduct(intensity) * cos_theta;
+        //高光
+        Eigen::Vector3f V =(eye_pos - point).normalized();
+        Eigen::Vector3f H =(L + V).normalized();
+        float spec_factor = std::pow(std::max(0.0f, N.dot(H)), p);
+        Eigen::Vector3f specular = ks.cwiseProduct(intensity) * spec_factor;
+        result_color += ambient + diffuse + specular;
     }
 
     return result_color * 255.f;
 }
 
 
+
+// 任务 5、6 共用高度图计算。传入片元副本，保留原始插值数据。
+static fragment_shader_payload perturb_surface(fragment_shader_payload pixel, bool displace)
+{
+    const auto tex = pixel.texture;
+    if (!tex) return pixel;
+
+    constexpr float kh = 0.2f, kn = 0.1f;
+    const Eigen::Vector3f n = pixel.normal.normalized();
+
+    // 把参考轴投影到切平面得到切线。法线接近 Y 轴时改用 X 轴，避免零向量。
+    Eigen::Vector3f axis(0, 1, 0);
+    if (std::abs(n.y()) > 0.9999f)
+    {
+        axis = Eigen::Vector3f(1, 0, 0);
+    }
+    const Eigen::Vector3f t = (axis - axis.dot(n) * n).normalized();
+    const Eigen::Vector3f b = n.cross(t);
+    Eigen::Matrix3f TBN;
+    TBN.col(0) = t;
+    TBN.col(1) = b;
+    TBN.col(2) = n;
+
+    const float u = pixel.tex_coords.x();
+    const float v = pixel.tex_coords.y();
+    const int w = tex->width;
+    const int h = tex->height;
+
+    // 用 RGB 向量长度表示高度。getColor 会翻转 V，边界采样限制在最外层纹素中心。
+    const auto height = [tex, w, h](float x, float y) {
+        x = std::clamp(x, 0.5f / w, 1.f - 0.5f / w);
+        y = std::clamp(y, 0.5f / h, 1.f - 0.5f / h);
+        return tex->getColor(x, y).norm();
+    };
+
+    // 分别沿 U、V 前进一个纹素，用高度差估计表面坡度。
+    const float h0 = height(u, v);
+    const float dU = kh * kn * (height(u + 1.f / w, v) - h0);
+    const float dV = kh * kn * (height(u, v + 1.f / h) - h0);
+
+    // 仅任务 6 沿原始法线移动着色点。此时光栅化已完成，模型轮廓不变。
+    if (displace)
+    {
+        pixel.view_pos += kn * h0 * n;
+    }
+
+    // 局部法线垂直于两个坡面切向量 (1,0,dU) 和 (0,1,dV)。
+    // 用 TBN 把它转换回观察空间，再归一化。
+    const Eigen::Vector3f local_normal(-dU, -dV, 1.f);
+    pixel.normal = (TBN * local_normal).normalized();
+    return pixel;
+}
 
 Eigen::Vector3f displacement_fragment_shader(const fragment_shader_payload& payload)
 {
-    
-    Eigen::Vector3f ka = Eigen::Vector3f(0.005, 0.005, 0.005);
-    Eigen::Vector3f kd = payload.color;
-    Eigen::Vector3f ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
-
-    auto l1 = light{{20, 20, 20}, {500, 500, 500}};
-    auto l2 = light{{-20, 20, 0}, {500, 500, 500}};
-
-    std::vector<light> lights = {l1, l2};
-    Eigen::Vector3f amb_light_intensity{10, 10, 10};
-    Eigen::Vector3f eye_pos{0, 0, 10};
-
-    float p = 150;
-
-    Eigen::Vector3f color = payload.color; 
-    Eigen::Vector3f point = payload.view_pos;
-    Eigen::Vector3f normal = payload.normal;
-
-    float kh = 0.2, kn = 0.1;
-    
-    // TODO: Implement displacement mapping here
-    // Let n = normal = (x, y, z)
-    // Vector t = (x*y/sqrt(x*x+z*z),sqrt(x*x+z*z),z*y/sqrt(x*x+z*z))
-    // Vector b = n cross product t
-    // Matrix TBN = [t b n]
-    // dU = kh * kn * (h(u+1/w,v)-h(u,v))
-    // dV = kh * kn * (h(u,v+1/h)-h(u,v))
-    // Vector ln = (-dU, -dV, 1)
-    // Position p = p + kn * n * h(u,v)
-    // Normal n = normalize(TBN * ln)
-
-
-    Eigen::Vector3f result_color = {0, 0, 0};
-
-    for (auto& light : lights)
-    {
-        // TODO: For each light source in the code, calculate what the *ambient*, *diffuse*, and *specular* 
-        // components are. Then, accumulate that result on the *result_color* object.
-
-
-    }
-
-    return result_color * 255.f;
+    // 任务 6 同时修改位置和法线，复用任务 3 的光照计算。
+    const auto pixel = perturb_surface(payload, true);
+    return phong_fragment_shader(pixel);
 }
-
 
 Eigen::Vector3f bump_fragment_shader(const fragment_shader_payload& payload)
 {
-    
-    Eigen::Vector3f ka = Eigen::Vector3f(0.005, 0.005, 0.005);
-    Eigen::Vector3f kd = payload.color;
-    Eigen::Vector3f ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
-
-    auto l1 = light{{20, 20, 20}, {500, 500, 500}};
-    auto l2 = light{{-20, 20, 0}, {500, 500, 500}};
-
-    std::vector<light> lights = {l1, l2};
-    Eigen::Vector3f amb_light_intensity{10, 10, 10};
-    Eigen::Vector3f eye_pos{0, 0, 10};
-
-    float p = 150;
-
-    Eigen::Vector3f color = payload.color; 
-    Eigen::Vector3f point = payload.view_pos;
-    Eigen::Vector3f normal = payload.normal;
-
-
-    float kh = 0.2, kn = 0.1;
-
-    // TODO: Implement bump mapping here
-    // Let n = normal = (x, y, z)
-    // Vector t = (x*y/sqrt(x*x+z*z),sqrt(x*x+z*z),z*y/sqrt(x*x+z*z))
-    // Vector b = n cross product t
-    // Matrix TBN = [t b n]
-    // dU = kh * kn * (h(u+1/w,v)-h(u,v))
-    // dV = kh * kn * (h(u,v+1/h)-h(u,v))
-    // Vector ln = (-dU, -dV, 1)
-    // Normal n = normalize(TBN * ln)
-
-
-    Eigen::Vector3f result_color = {0, 0, 0};
-    result_color = normal;
-
-    return result_color * 255.f;
+    // 任务 5 只扰动法线，按作业框架直接显示法线颜色。
+    const auto pixel = perturb_surface(payload, false);
+    return pixel.normal * 255.f;
 }
 
 int main(int argc, const char** argv)

@@ -1,0 +1,8 @@
+# ninja log v7
+57	188	8192063155688498	CMakeFiles/Rasterizer.dir/Texture.cpp.obj	19661efa21983af4
+50	5902	8192063155625741	CMakeFiles/Rasterizer.dir/Triangle.cpp.obj	1e0e9faa01225336
+42	6917	8192063155554185	CMakeFiles/Rasterizer.dir/rasterizer.cpp.obj	3e0c5144524e8105
+31	8583	8192063155443245	CMakeFiles/Rasterizer.dir/main.cpp.obj	4d4264c0d3facee3
+8583	8991	8192063240959457	Rasterizer.exe	2f52a990827a5da0
+48	5396	8192071251846978	CMakeFiles/Rasterizer.dir/main.cpp.obj	4d4264c0d3facee3
+5397	5714	8192071305340865	Rasterizer.exe	2f52a990827a5da0
